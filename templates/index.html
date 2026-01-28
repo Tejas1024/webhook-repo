@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Action Monitor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 0.95rem;
+        }
+
+        .status-bar {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #10b981;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .last-update {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .events-container {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            min-height: 400px;
+        }
+
+        .events-header {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .event-item {
+            padding: 15px;
+            margin-bottom: 12px;
+            border-left: 4px solid #667eea;
+            background: #f9fafb;
+            border-radius: 6px;
+            transition: all 0.3s ease;
+            animation: slideIn 0.5s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .event-item:hover {
+            background: #f3f4f6;
+            transform: translateX(5px);
+        }
+
+        .event-item.push {
+            border-left-color: #3b82f6;
+        }
+
+        .event-item.pull_request {
+            border-left-color: #10b981;
+        }
+
+        .event-item.merge {
+            border-left-color: #8b5cf6;
+        }
+
+        .event-content {
+            color: #374151;
+            font-size: 1rem;
+            line-height: 1.6;
+        }
+
+        .event-author {
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        .event-branch {
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .event-timestamp {
+            color: #6b7280;
+            font-size: 0.875rem;
+            margin-top: 5px;
+        }
+
+        .no-events {
+            text-align: center;
+            padding: 60px 20px;
+            color: #9ca3af;
+        }
+
+        .no-events-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #9ca3af;
+        }
+
+        .spinner {
+            border: 3px solid #f3f4f6;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error-message {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            border-left: 4px solid #ef4444;
+        }
+
+        footer {
+            text-align: center;
+            color: white;
+            margin-top: 30px;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🚀 GitHub Action Monitor</h1>
+            <p class="subtitle">Real-time monitoring of repository activities</p>
+        </header>
+
+        <div class="status-bar">
+            <div class="status-indicator">
+                <div class="status-dot"></div>
+                <span>Auto-refreshing every 15 seconds</span>
+            </div>
+            <div class="last-update">
+                Last updated: <span id="last-update-time">--</span>
+            </div>
+        </div>
+
+        <div class="events-container">
+            <div class="events-header">Recent Activities</div>
+            <div id="events-list">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Loading events...</p>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>Techstax Developer Assessment Task | Polling interval: 15 seconds</p>
+        </footer>
+    </div>
+
+    <script>
+        let lastTimestamp = null;
+        let displayedEventIds = new Set();
+
+        // Format timestamp to readable format
+        function formatTimestamp(isoString) {
+            const date = new Date(isoString);
+            const options = {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                timeZone: 'UTC',
+                timeZoneName: 'short'
+            };
+            
+            const formatted = new Intl.DateTimeFormat('en-US', options).format(date);
+            
+            // Add ordinal suffix to day
+            const day = date.getUTCDate();
+            const suffix = ['th', 'st', 'nd', 'rd'][day % 10 > 3 ? 0 : (day % 100 - day % 10 !== 10) * day % 10];
+            
+            return formatted.replace(/\b\d+\b/, day + suffix);
+        }
+
+        // Format event message based on action type
+        function formatEventMessage(event) {
+            const author = `<span class="event-author">${event.author}</span>`;
+            const timestamp = formatTimestamp(event.timestamp);
+
+            let message = '';
+            
+            if (event.action === 'push') {
+                const branch = `<span class="event-branch">${event.to_branch}</span>`;
+                message = `${author} pushed to ${branch} on ${timestamp}`;
+            } else if (event.action === 'pull_request') {
+                const fromBranch = `<span class="event-branch">${event.from_branch}</span>`;
+                const toBranch = `<span class="event-branch">${event.to_branch}</span>`;
+                message = `${author} submitted a pull request from ${fromBranch} to ${toBranch} on ${timestamp}`;
+            } else if (event.action === 'merge') {
+                const fromBranch = `<span class="event-branch">${event.from_branch}</span>`;
+                const toBranch = `<span class="event-branch">${event.to_branch}</span>`;
+                message = `${author} merged branch ${fromBranch} to ${toBranch} on ${timestamp}`;
+            }
+
+            return message;
+        }
+
+        // Fetch events from API
+        async function fetchEvents() {
+            try {
+                let url = '/api/events';
+                
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    updateEventsList(data.events);
+                    updateLastUpdateTime();
+                } else {
+                    showError('Failed to fetch events');
+                }
+            } catch (error) {
+                console.error('Error fetching events:', error);
+                showError('Connection error. Retrying...');
+            }
+        }
+
+        // Update the events list in the UI
+        function updateEventsList(events) {
+            const eventsList = document.getElementById('events-list');
+
+            if (events.length === 0 && displayedEventIds.size === 0) {
+                eventsList.innerHTML = `
+                    <div class="no-events">
+                        <div class="no-events-icon">📭</div>
+                        <p>No events yet. Start pushing, creating PRs, or merging in your repository!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Filter out events we've already displayed
+            const newEvents = events.filter(event => !displayedEventIds.has(event._id));
+
+            if (newEvents.length > 0) {
+                // If this is the first load, clear the loading message
+                if (displayedEventIds.size === 0) {
+                    eventsList.innerHTML = '';
+                }
+
+                // Add new events to the top
+                newEvents.reverse().forEach(event => {
+                    const eventItem = document.createElement('div');
+                    eventItem.className = `event-item ${event.action}`;
+                    eventItem.innerHTML = `
+                        <div class="event-content">${formatEventMessage(event)}</div>
+                    `;
+                    
+                    // Insert at the beginning
+                    eventsList.insertBefore(eventItem, eventsList.firstChild);
+                    displayedEventIds.add(event._id);
+                });
+            }
+        }
+
+        // Update last update time
+        function updateLastUpdateTime() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            document.getElementById('last-update-time').textContent = timeString;
+        }
+
+        // Show error message
+        function showError(message) {
+            const eventsList = document.getElementById('events-list');
+            const existingError = eventsList.querySelector('.error-message');
+            
+            if (!existingError) {
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'error-message';
+                errorDiv.textContent = message;
+                eventsList.insertBefore(errorDiv, eventsList.firstChild);
+
+                // Remove error after 5 seconds
+                setTimeout(() => {
+                    errorDiv.remove();
+                }, 5000);
+            }
+        }
+
+        // Initial fetch
+        fetchEvents();
+
+        // Poll every 15 seconds
+        setInterval(fetchEvents, 15000);
+    </script>
+</body>
+</html>
